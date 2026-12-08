@@ -96,17 +96,21 @@ jobs:
           if-no-files-found: error
 
   extras:
-    name: extra-${{ matrix.name }}
+    name: extra-${{ matrix.name }}-${{ matrix.scheme }}
     if: ${{ inputs.build_extras }}
     runs-on: macos-latest
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: RYMD, repo: "Mark02-2012/RYMD-MaxMusic", deps: "PoomSmart/Return-YouTube-Dislikes" }
-          - { name: YTMABConfig, repo: "PoomSmart/YTMABConfig", deps: "" }
-          - { name: YouMusicPiP, repo: "PoomSmart/YouMusicPiP", deps: "PoomSmart/YouPiP" }
-          - { name: VolumeBoostYT, repo: "irum0320/VolumeBoostYT", deps: "" }
+          - { name: RYMD,        scheme: rootless, repo: "Mark02-2012/RYMD-MaxMusic", deps: "PoomSmart/Return-YouTube-Dislikes" }
+          - { name: RYMD,        scheme: roothide, repo: "Mark02-2012/RYMD-MaxMusic", deps: "PoomSmart/Return-YouTube-Dislikes" }
+          - { name: YTMABConfig, scheme: rootless, repo: "PoomSmart/YTMABConfig", deps: "" }
+          - { name: YTMABConfig, scheme: roothide, repo: "PoomSmart/YTMABConfig", deps: "" }
+          - { name: YouMusicPiP, scheme: rootless, repo: "PoomSmart/YouMusicPiP", deps: "PoomSmart/YouPiP" }
+          - { name: YouMusicPiP, scheme: roothide, repo: "PoomSmart/YouMusicPiP", deps: "PoomSmart/YouPiP" }
+          - { name: VolumeBoostYT, scheme: rootless, repo: "irum0320/VolumeBoostYT", deps: "" }
+          - { name: VolumeBoostYT, scheme: roothide, repo: "irum0320/VolumeBoostYT", deps: "" }
     steps:
       - name: Checkout
         run: |
@@ -149,18 +153,18 @@ jobs:
         run: |
           export THEOS=${{ github.workspace }}/theos
           cd src
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless 2>&1 | tail -40
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }} 2>&1 | tail -40
           ls -lh packages/
 
       - name: Collect
         run: |
           mkdir -p out
-          for f in src/packages/*.deb; do cp "$f" "out/$(basename "$f" .deb)-rootless.deb"; done
+          for f in src/packages/*.deb; do cp "$f" "out/$(basename "$f" .deb)-${{ matrix.scheme }}.deb"; done
           ls -lh out/
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: extra-${{ matrix.name }}
+          name: extra-${{ matrix.name }}-${{ matrix.scheme }}
           path: out/*.deb
           if-no-files-found: error
