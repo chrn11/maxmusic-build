@@ -153,7 +153,9 @@ jobs:
         run: |
           export THEOS=${{ github.workspace }}/theos
           cd src
-          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }} 2>&1 | tail -40
+          EXTRA_TARGET=""
+          if [ "${{ matrix.scheme }}" = "roothide" ]; then EXTRA_TARGET="TARGET=iphone:clang:latest:15.0"; fi
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=${{ matrix.scheme }} $EXTRA_TARGET 2>&1 | tail -40
           ls -lh packages/
 
       - name: Collect
