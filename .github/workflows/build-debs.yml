@@ -1,0 +1,164 @@
+name: Build MaxMusic debs
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_tweak:
+        description: "Build MaxMusic tweak (rootless/roothide/rootful x sideloading)"
+        type: boolean
+        default: true
+      build_extras:
+        description: "Build extra tweaks (RYMD / YTMABConfig / YouMusicPiP / VolumeBoostYT)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  tweak:
+    name: tweak-${{ matrix.scheme }}-sl${{ matrix.sideloading }}
+    if: ${{ inputs.build_tweak }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { scheme: rootless, sideloading: "0" }
+          - { scheme: rootless, sideloading: "1" }
+          - { scheme: roothide, sideloading: "0" }
+          - { scheme: roothide, sideloading: "1" }
+          - { scheme: none,     sideloading: "0" }
+          - { scheme: none,     sideloading: "1" }
+    steps:
+      - name: Checkout MaxMusic
+        uses: actions/checkout@v4
+        with:
+          repository: Mark02-2012/MaxMusic
+          ref: MYmain
+          path: main
+
+      - name: Install tools
+        run: |
+          brew install make ldid >/dev/null
+          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
+
+      - name: Cache Theos
+        id: theos
+        uses: actions/cache@v4
+        with:
+          path: theos
+          key: theos-9bc7340-v1
+
+      - name: Setup Theos
+        if: steps.theos.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet --depth=1 --recurse-submodules --shallow-submodules https://github.com/theos/theos.git theos
+          git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git sdks
+          cd sdks && git sparse-checkout set --no-cone iPhoneOS16.5.sdk && git checkout --quiet
+          mv *.sdk ../theos/sdks/
+
+      - name: Setup headers
+        run: |
+          export THEOS=${{ github.workspace }}/theos
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          cd $THEOS/include
+          for h in YouTubeHeader PSHeader YouTubeMusicHeader; do
+            if [ ! -d "$h" ]; then git clone --quiet --depth=1 https://github.com/PoomSmart/$h.git; fi
+          done
+
+      - name: Build
+        run: |
+          export THEOS=${{ github.workspace }}/theos
+          cd main
+          SCHEME=""
+          if [ "${{ matrix.scheme }}" != "none" ]; then SCHEME="THEOS_PACKAGE_SCHEME=${{ matrix.scheme }}"; fi
+          make clean package FINALPACKAGE=1 $SCHEME SIDELOADING=${{ matrix.sideloading }} 2>&1 | tail -40
+          ls -lh packages/
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          i=0
+          for f in main/packages/*.deb; do
+            i=$((i+1))
+            base=$(basename "$f" .deb)
+            cp "$f" "out/${base}-${{ matrix.scheme }}-sl${{ matrix.sideloading }}.deb"
+          done
+          ls -lh out/
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: tweak-${{ matrix.scheme }}-sl${{ matrix.sideloading }}
+          path: out/*.deb
+          if-no-files-found: error
+
+  extras:
+    name: extra-${{ matrix.name }}
+    if: ${{ inputs.build_extras }}
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: RYMD, repo: "Mark02-2012/RYMD-MaxMusic", deps: "PoomSmart/Return-YouTube-Dislikes" }
+          - { name: YTMABConfig, repo: "PoomSmart/YTMABConfig", deps: "" }
+          - { name: YouMusicPiP, repo: "PoomSmart/YouMusicPiP", deps: "PoomSmart/YouPiP" }
+          - { name: VolumeBoostYT, repo: "irum0320/VolumeBoostYT", deps: "" }
+    steps:
+      - name: Checkout
+        run: |
+          git clone --quiet --depth=1 "https://github.com/${{ matrix.repo }}.git" src
+          deps="${{ matrix.deps }}"
+          for d in $deps; do git clone --quiet --depth=1 "https://github.com/$d.git"; done
+          ls
+
+      - name: Install tools
+        run: |
+          brew install make ldid >/dev/null
+          echo "$(brew --prefix make)/libexec/gnubin" >> $GITHUB_PATH
+
+      - name: Cache Theos
+        id: theos
+        uses: actions/cache@v4
+        with:
+          path: theos
+          key: theos-9bc7340-v1
+
+      - name: Setup Theos
+        if: steps.theos.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet --depth=1 --recurse-submodules --shallow-submodules https://github.com/theos/theos.git theos
+          git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git sdks
+          cd sdks && git sparse-checkout set --no-cone iPhoneOS16.5.sdk && git checkout --quiet
+          mv *.sdk ../theos/sdks/
+
+      - name: Setup headers
+        run: |
+          export THEOS=${{ github.workspace }}/theos
+          echo "THEOS=$THEOS" >> $GITHUB_ENV
+          cd $THEOS/include
+          for h in YouTubeHeader PSHeader YouTubeMusicHeader; do
+            if [ ! -d "$h" ]; then git clone --quiet --depth=1 https://github.com/PoomSmart/$h.git; fi
+          done
+
+      - name: Build
+        run: |
+          export THEOS=${{ github.workspace }}/theos
+          cd src
+          make clean package DEBUG=0 FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=rootless 2>&1 | tail -40
+          ls -lh packages/
+
+      - name: Collect
+        run: |
+          mkdir -p out
+          for f in src/packages/*.deb; do cp "$f" "out/$(basename "$f" .deb)-rootless.deb"; done
+          ls -lh out/
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: extra-${{ matrix.name }}
+          path: out/*.deb
+          if-no-files-found: error
