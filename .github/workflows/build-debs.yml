@@ -48,12 +48,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: theos
-          key: theos-9bc7340-v1
+          key: ${{ matrix.scheme == 'roothide' && 'theos-roothide-v1' || 'theos-9bc7340-v1' }}
 
       - name: Setup Theos
         if: steps.theos.outputs.cache-hit != 'true'
         run: |
-          git clone --quiet --depth=1 --recurse-submodules --shallow-submodules https://github.com/theos/theos.git theos
+          if [ "${{ matrix.scheme }}" = "roothide" ]; then THEOS_REPO=https://github.com/roothide/theos.git; else THEOS_REPO=https://github.com/theos/theos.git; fi
+          git clone --quiet --depth=1 --recurse-submodules --shallow-submodules "$THEOS_REPO" theos
           git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git sdks
           cd sdks && git sparse-checkout set --no-cone iPhoneOS16.5.sdk && git checkout --quiet
           mv *.sdk ../theos/sdks/
@@ -124,12 +125,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: theos
-          key: theos-9bc7340-v1
+          key: ${{ matrix.scheme == 'roothide' && 'theos-roothide-v1' || 'theos-9bc7340-v1' }}
 
       - name: Setup Theos
         if: steps.theos.outputs.cache-hit != 'true'
         run: |
-          git clone --quiet --depth=1 --recurse-submodules --shallow-submodules https://github.com/theos/theos.git theos
+          if [ "${{ matrix.scheme }}" = "roothide" ]; then THEOS_REPO=https://github.com/roothide/theos.git; else THEOS_REPO=https://github.com/theos/theos.git; fi
+          git clone --quiet --depth=1 --recurse-submodules --shallow-submodules "$THEOS_REPO" theos
           git clone --quiet -n --depth=1 --filter=tree:0 https://github.com/theos/sdks.git sdks
           cd sdks && git sparse-checkout set --no-cone iPhoneOS16.5.sdk && git checkout --quiet
           mv *.sdk ../theos/sdks/
